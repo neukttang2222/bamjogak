@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="지우고 싶은 오늘의 조각들을 밤하늘로 날려보세요. 적어둔 이야기는 어디에도 남지 않고 흩어집니다.">
+  <meta name="theme-color" content="#050814">
+  <title>밤하늘로 띄워 보내기</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23070c1a'/%3E%3Cpath d='M32 10 L36.5 27.5 L54 32 L36.5 36.5 L32 54 L27.5 36.5 L10 32 L27.5 27.5 Z' fill='%23dbeafe'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="bg-sky-canvas" aria-hidden="true"></canvas>
+
+  <main class="stage">
+    <section class="composer" id="composer" aria-label="이야기 작성">
+      <div class="composer-card" id="composer-card">
+        <textarea
+          id="thought-input"
+          name="thought"
+          rows="7"
+          placeholder="지우고 싶은 오늘의 조각들을 밤하늘로 날려보세요."
+          aria-label="지우고 싶은 오늘의 조각들을 밤하늘로 날려보세요."
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false"
+          autofocus
+        ></textarea>
+
+        <div class="composer-actions">
+          <button id="send-btn" class="send-btn" type="button" disabled>
+            <svg class="send-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+              <path d="M12 2.5 L14.4 9.6 L21.5 12 L14.4 14.4 L12 21.5 L9.6 14.4 L2.5 12 L9.6 9.6 Z" fill="currentColor" />
+            </svg>
+            <span>띄워 보내기</span>
+          </button>
+        </div>
+      </div>
+
+      <p class="privacy-note">적어둔 이야기는 어디에도 남지 않고 흩어집니다</p>
+    </section>
+  </main>
+
+  <canvas id="stardust-canvas" aria-hidden="true"></canvas>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
