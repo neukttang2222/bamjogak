@@ -25,6 +25,7 @@
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
   let ambientStars = [];
+  let sessionStars = [];
   let shootingStars = [];
   let stardustParticles = [];
   let releaseGlows = [];
@@ -73,6 +74,151 @@
         glow: isHeroStar,
       };
     });
+  }
+
+  function pickSessionStarPosition() {
+    const marginX = Math.max(24, viewportWidth * 0.06);
+    const marginY = Math.max(24, viewportHeight * 0.06);
+    const cardRect = composerCard.getBoundingClientRect();
+    const cardPad = 28;
+    const minStarDist = 26;
+
+    const preferUpperSky = Math.random() < 0.6 && cardRect.top - cardPad > marginY + 24;
+
+    let bestX = marginX + Math.random() * Math.max(1, viewportWidth - marginX * 2);
+    let bestY = marginY + Math.random() * Math.max(1, Math.max(40, cardRect.top - cardPad - marginY));
+
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const x = marginX + Math.random() * Math.max(1, viewportWidth - marginX * 2);
+      const y = preferUpperSky && attempt < 24
+        ? marginY + Math.random() * Math.max(1, cardRect.top - cardPad - marginY)
+        : marginY + Math.random() * Math.max(1, viewportHeight - marginY * 2);
+
+      const insideCard =
+        x >= cardRect.left - cardPad &&
+        x <= cardRect.right + cardPad &&
+        y >= cardRect.top - cardPad &&
+        y <= cardRect.bottom + cardPad;
+
+      if (insideCard) continue;
+
+      let tooClose = false;
+      for (let i = 0; i < sessionStars.length; i++) {
+        const sx = sessionStars[i].nx * viewportWidth;
+        const sy = sessionStars[i].ny * viewportHeight;
+        if (Math.hypot(x - sx, y - sy) < minStarDist) {
+          tooClose = true;
+          break;
+        }
+      }
+
+      if (!tooClose) {
+        bestX = x;
+        bestY = y;
+        break;
+      }
+
+      bestX = x;
+      bestY = y;
+    }
+
+    return {
+      nx: bestX / Math.max(1, viewportWidth),
+      ny: bestY / Math.max(1, viewportHeight),
+    };
+  }
+
+  function addSessionStar(delaySeconds = 0.85) {
+    const { nx, ny } = pickSessionStarPosition();
+    const palette = [
+      [255, 255, 255], // pure white starlight
+      [254, 243, 199], // warm pale gold
+      [219, 234, 254], // celestial ice blue
+      [221, 214, 254], // soft lavender
+    ];
+    const color = palette[Math.floor(Math.random() * palette.length)];
+
+    sessionStars.push({
+      nx,
+      ny,
+      radius: 1.55 + Math.random() * 0.7,
+      baseAlpha: 0.78 + Math.random() * 0.2,
+      twinkleSpeed: 0.9 + Math.random() * 1.1,
+      twinklePhase: Math.random() * Math.PI * 2,
+      color,
+      age: -delaySeconds,
+      birthDuration: 1.45,
+    });
+  }
+
+  function drawStarCross(ctx, x, y, armLength, color, alpha) {
+    const [r, g, b] = color;
+
+    const hGrad = ctx.createLinearGradient(x - armLength, y, x + armLength, y);
+    hGrad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0)`);
+    hGrad.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`);
+    hGrad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+
+    ctx.strokeStyle = hGrad;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x - armLength, y);
+    ctx.lineTo(x + armLength, y);
+    ctx.stroke();
+
+    const vGrad = ctx.createLinearGradient(x, y - armLength, x, y + armLength);
+    vGrad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0)`);
+    vGrad.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`);
+    vGrad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+
+    ctx.strokeStyle = vGrad;
+    ctx.beginPath();
+    ctx.moveTo(x, y - armLength);
+    ctx.lineTo(x, y + armLength);
+    ctx.stroke();
+  }
+
+  function drawSessionStars(t, dt, animateMotion) {
+    for (let i = 0; i < sessionStars.length; i++) {
+      const s = sessionStars[i];
+      s.age += dt;
+      if (s.age < 0) continue;
+
+      const x = s.nx * viewportWidth;
+      const y = s.ny * viewportHeight;
+      const [r, g, b] = s.color;
+
+      const birthProgress = Math.min(1, s.age / s.birthDuration);
+      const easeIn = 1 - Math.pow(1 - birthProgress, 3);
+      const birthFlare = animateMotion ? Math.sin(birthProgress * Math.PI) : 0;
+
+      const twinkle = animateMotion
+        ? 0.76 + 0.24 * Math.sin(t * s.twinkleSpeed + s.twinklePhase)
+        : 1;
+      const alpha = Math.min(1, s.baseAlpha * easeIn * twinkle + birthFlare * 0.25);
+
+      // Soft celestial glow halo (briefly blooms wider as the star is born)
+      const haloRadius = s.radius * (5.2 + birthFlare * 6.5);
+      const grad = bgCtx.createRadialGradient(x, y, 0, x, y, haloRadius);
+      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${(alpha * (0.48 + birthFlare * 0.25)).toFixed(3)})`);
+      grad.addColorStop(0.45, `rgba(${r}, ${g}, ${b}, ${(alpha * 0.16).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+      bgCtx.fillStyle = grad;
+      bgCtx.beginPath();
+      bgCtx.arc(x, y, haloRadius, 0, Math.PI * 2);
+      bgCtx.fill();
+
+      // Delicate 4-point starlight cross gleam
+      const armLength = s.radius * (3.6 + birthFlare * 5.2);
+      drawStarCross(bgCtx, x, y, armLength, s.color, alpha * (0.42 + birthFlare * 0.45));
+
+      // Crisp luminous star core
+      const coreRadius = s.radius * (0.65 + easeIn * 0.35 + birthFlare * 0.35);
+      bgCtx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`;
+      bgCtx.beginPath();
+      bgCtx.arc(x, y, coreRadius, 0, Math.PI * 2);
+      bgCtx.fill();
+    }
   }
 
   function spawnShootingStar() {
@@ -131,6 +277,8 @@
       bgCtx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
       bgCtx.fill();
     }
+
+    drawSessionStars(t, dt, animateMotion);
 
     if (animateMotion && now >= nextShootingStarAt && shootingStars.length < 1) {
       spawnShootingStar();
@@ -491,6 +639,7 @@
 
     if (prefersReducedMotion.matches) {
       textarea.classList.add('is-fading');
+      addSessionStar(0.2);
       window.setTimeout(() => {
         textarea.value = '';
         finishRelease();
@@ -499,6 +648,7 @@
     }
 
     const totalSeconds = spawnStardustFromTextarea(rawText);
+    addSessionStar(0.85);
 
     // Clear text from DOM & memory immediately so sampled stardust takes its place seamlessly
     textarea.value = '';
